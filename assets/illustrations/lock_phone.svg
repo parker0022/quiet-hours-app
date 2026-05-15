@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <!-- Phone outline -->
+  <rect x="80" y="50" width="80" height="140" rx="12"
+    fill="none" stroke="#2E5BBA" stroke-width="2.5" opacity="0.7"/>
+
+  <!-- Phone screen -->
+  <rect x="88" y="70" width="64" height="90" rx="4"
+    fill="#2E5BBA" opacity="0.1"/>
+
+  <!-- Lock body -->
+  <rect x="105" y="115" width="30" height="25" rx="4"
+    fill="#2E5BBA" opacity="0.7"/>
+
+  <!-- Lock shackle -->
+  <path d="M110 115 L110 108 Q120 98 130 108 L130 115"
+    fill="none" stroke="#2E5BBA" stroke-width="2.5" opacity="0.7"/>
+
+  <!-- Lock keyhole -->
+  <circle cx="120" cy="124" r="4"
+    fill="white" opacity="0.9"/>
+
+  <!-- Home button -->
+  <circle cx="120" cy="175" r="6"
+    fill="none" stroke="#2E5BBA" stroke-width="2" opacity="0.7"/>
+</svg>

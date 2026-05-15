@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <!-- Phone face down -->
+  <rect x="70" y="60" width="60" height="100" rx="8"
+    fill="none" stroke="#2E5BBA" stroke-width="2.5" opacity="0.7"/>
+  <line x1="85" y1="155" x2="115" y2="155"
+    stroke="#2E5BBA" stroke-width="2.5" opacity="0.7"/>
+
+  <!-- Desk surface -->
+  <line x1="40" y1="165" x2="200" y2="165"
+    stroke="#2E5BBA" stroke-width="2" opacity="0.7"/>
+
+  <!-- Coffee cup -->
+  <rect x="145" y="130" width="35" height="35" rx="4"
+    fill="none" stroke="#2E5BBA" stroke-width="2.5" opacity="0.7"/>
+  <path d="M180 140 Q195 140 195 150 Q195 160 180 160"
+    fill="none" stroke="#2E5BBA" stroke-width="2.5" opacity="0.7"/>
+  <line x1="150" y1="165" x2="175" y2="165"
+    stroke="#2E5BBA" stroke-width="2.5" opacity="0.7"/>
+
+  <!-- Steam lines -->
+  <path d="M155 125 Q158 118 155 111"
+    fill="none" stroke="#2E5BBA" stroke-width="2" opacity="0.7"/>
+  <path d="M163 125 Q166 118 163 111"
+    fill="none" stroke="#2E5BBA" stroke-width="2" opacity="0.7"/>
+  <path d="M171 125 Q174 118 171 111"
+    fill="none" stroke="#2E5BBA" stroke-width="2" opacity="0.7"/>
+</svg>
