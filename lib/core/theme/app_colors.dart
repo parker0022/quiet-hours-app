@@ -15,7 +15,7 @@ class AppColors {
   static const textSecondary = Color(0xFF555555);
   static const textSecondaryDark = Color(0xFFAAAAAA);
   static const textTeritary = Color(0xFF888888);
-
+ 
   
   static const accent = Color(0xFF2E5BBA);
   static const success = Color(0xFF3A8A5C);

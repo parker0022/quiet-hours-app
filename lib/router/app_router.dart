@@ -59,10 +59,15 @@ GoRouter createRouter() {
         path: Routes.home,
         builder: (_, __) => const HomeScreen(),
       ),  
+
       GoRoute(
         path: Routes.activeSession,
-        builder: (_, __) => const ActiveSessionScreen(durationMin: 0),
+        builder: (context, state) {
+          final duration = state.extra as int? ?? 50;
+          return ActiveSessionScreen(durationMin: duration);
+        }
       ),
+      
       GoRoute(
         path: Routes.sessionComplete,
         builder: (_, __) => const SessionCompleteScreen(),

@@ -45,7 +45,7 @@ Stream<List<Session>> watchLastNDays(int days) {
 
 Future<int> totalCompletedMinutes() async {
   final rows = await (select(sessions)
-  ..where((s) => s.status.equals('completed')))
+  ..where((s) => s.status.equals('complete')))
   .get();
   return rows.fold<int>(0, (sum, s) => sum + s.durationMin);
 }
