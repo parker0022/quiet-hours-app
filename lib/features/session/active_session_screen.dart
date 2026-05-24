@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:drift/drift.dart' as drift;
+
 import 'package:drift/drift.dart' as drift show Value;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -14,25 +14,28 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 class ActiveSessionScreen extends StatefulWidget {
-  final int durationMin;
-
   const ActiveSessionScreen({
-    super.key,
     required this.durationMin,
+    super.key,
   });
 
+  final int durationMin;
+
   @override
-  State<ActiveSessionScreen> createState() =>
-      _ActiveSessionScreenState();
+  State<ActiveSessionScreen> createState() => _ActiveSessionScreenState();
 }
 
 class _ActiveSessionScreenState extends State<ActiveSessionScreen>
     with WidgetsBindingObserver {
-
   Timer? _timer;
+  Timer? _completionTimer;
+  Timer? _notificationTimer;
   late DateTime _startedAt;
+  late DateTime _endsAt;
   late int _totalSeconds;
   int _remainingSeconds = 0;
+  bool _isSessionActive = false;
+  bool _isEndingSession = false;
 
   final FlutterLocalNotificationsPlugin _notifications =
       FlutterLocalNotificationsPlugin();
@@ -50,16 +53,25 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _startSession();
+    unawaited(_startSession());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+
     _timer?.cancel();
-    WakelockPlus.disable();
-    SystemChrome.setEnabledSystemUIMode(
-      SystemUiMode.edgeToEdge,
+    _timer = null;
+    _completionTimer?.cancel();
+    _completionTimer = null;
+    _notificationTimer?.cancel();
+    _notificationTimer = null;
+
+    unawaited(WakelockPlus.disable());
+    unawaited(
+      SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.edgeToEdge,
+      ),
     );
     super.dispose();
   }
@@ -72,13 +84,15 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen>
   }
 
   Future<void> _startSession() async {
-    SystemChrome.setEnabledSystemUIMode(
+    await SystemChrome.setEnabledSystemUIMode(
       SystemUiMode.immersive,
     );
 
     _startedAt = DateTime.now();
     _totalSeconds = widget.durationMin * 60;
+    _endsAt = _startedAt.add(Duration(seconds: _totalSeconds));
     _remainingSeconds = _totalSeconds;
+    _isSessionActive = true;
 
     await WakelockPlus.enable();
     await BlockerService.enableDnd();
@@ -91,7 +105,11 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen>
     );
 
     await _initNotifications();
-    await _scheduleEndNotification();
+    _scheduleEndNotification();
+    _completionTimer = Timer(
+      Duration(seconds: _totalSeconds),
+      () => unawaited(_onSessionComplete()),
+    );
 
     _timer = Timer.periodic(
       const Duration(seconds: 1),
@@ -104,12 +122,12 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen>
   }
 
   void _recomputeRemainingTime() {
-    final elapsed =
-        DateTime.now().difference(_startedAt).inSeconds;
-    final remaining = _totalSeconds - elapsed;
+    if (!_isSessionActive) return;
+
+    final remaining = _secondsUntil(_endsAt);
 
     if (remaining <= 0) {
-      _onSessionComplete();
+      unawaited(_onSessionComplete());
     } else {
       if (mounted) {
         setState(() {
@@ -120,16 +138,33 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen>
   }
 
   Future<void> _onSessionComplete() async {
+    if (_isEndingSession) return;
+    _isEndingSession = true;
+    _isSessionActive = false;
     _timer?.cancel();
-    await BlockerService.disableDnd();
-    SystemSound.play(SystemSoundType.alert);
+    _timer = null;
+    _completionTimer?.cancel();
+    _completionTimer = null;
+    _notificationTimer?.cancel();
+    _notificationTimer = null;
+
+    if (mounted) {
+      setState(() {
+        _remainingSeconds = 0;
+      });
+    }
+
+    await _disableDnd();
+    await SystemSound.play(SystemSoundType.alert);
     await _cancelNotification();
     await _saveSession(status: 'complete');
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('active_session');
 
-    if (mounted) context.go(Routes.sessionComplete);
+    if (mounted) {
+      context.go(Routes.sessionComplete);
+    }
   }
 
   Future<void> _saveSession({required String status}) async {
@@ -161,37 +196,49 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen>
     await _notifications.initialize(settings: initSettings);
   }
 
+  void _scheduleEndNotification() {
+    final delaySeconds = widget.durationMin * 60;
 
-  Future<void> _scheduleEndNotification() async {
-  final delaySeconds = widget.durationMin * 60;
-  
+    _notificationTimer = Timer(
+      Duration(seconds: delaySeconds),
+      () {
+        if (!_isSessionActive) return;
 
-  Future.delayed(Duration(seconds: delaySeconds), () async {
+        const androidDetails = AndroidNotificationDetails(
+          'session_complete',
+          'Session Complete',
+          importance: Importance.high,
+          priority: Priority.high,
+        );
 
-    const notificationDetails = NotificationDetails(
-      android: AndroidNotificationDetails(
-        'session_complete',
-        'Session Complete',
-        importance: Importance.high,
-        priority: Priority.high,
-      ),
+        const iosDetails = DarwinNotificationDetails();
 
-      iOS: DarwinNotificationDetails(),
+        const details = NotificationDetails(
+          android: androidDetails,
+          iOS: iosDetails,
+        );
+
+        unawaited(
+          _notifications.show(
+            id: 0,
+            title: 'Session complete',
+            body: 'Great work. Tap to log how it went.',
+            notificationDetails: details,
+          ),
+        );
+      },
     );
+  }
 
-   await _notifications.show(
-    id: 0, 
-    title: 'Session complete', 
-    body: 'Great work'
-    );
-   
-  });
-}
-
-  
-    
   Future<void> _cancelNotification() async {
     await _notifications.cancel(id: 0);
+  }
+
+  Future<void> _disableDnd() async {
+    await BlockerService.disableDnd().timeout(
+      const Duration(seconds: 2),
+      onTimeout: () {},
+    );
   }
 
   Future<void> _onGiveUp() async {
@@ -202,12 +249,14 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen>
         content: const Text(
           "This won't count toward your streak.",
         ),
+
         actions: [
           CupertinoDialogAction(
             isDefaultAction: true,
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Keep going'),
           ),
+
           CupertinoDialogAction(
             isDestructiveAction: true,
             onPressed: () => Navigator.pop(context, true),
@@ -217,9 +266,17 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen>
       ),
     );
 
-    if (confirmed == true) {
+    if (confirmed ?? false) {
+      _isSessionActive = false;
+      _isEndingSession = true;
       _timer?.cancel();
-      await BlockerService.disableDnd();
+      _timer = null;
+      _completionTimer?.cancel();
+      _completionTimer = null;
+      _notificationTimer?.cancel();
+      _notificationTimer = null;
+
+      await _disableDnd();
       await _saveSession(status: 'abandoned');
 
       final prefs = await SharedPreferences.getInstance();
@@ -231,10 +288,36 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen>
     }
   }
 
+  Future<void> _onFinishNow() async {
+    final confirmed = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (context) => CupertinoAlertDialog(
+        title: const Text('Finish session now?'),
+        content: const Text(
+          'This will count as a completed session.',
+        ),
+        actions: [
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep going'),
+          ),
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Finish now'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed ?? false) {
+      await _onSessionComplete();
+    }
+  }
+
   String _getPhrase() {
     final remainingMin = (_remainingSeconds / 60).floor();
-    final elapsedMin =
-        ((_totalSeconds - _remainingSeconds) / 60).floor();
+    final elapsedMin = ((_totalSeconds - _remainingSeconds) / 60).floor();
 
     if (remainingMin <= 10 && remainingMin > 0) {
       return _phrases[5];
@@ -245,14 +328,22 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen>
   }
 
   String _formatTime(int seconds) {
-    final minutes = seconds ~/ 60;
-    final secs = seconds % 60;
+    final s = seconds < 0 ? 0 : seconds;
+    final minutes = s ~/ 60;
+    final secs = s % 60;
     return '${minutes.toString().padLeft(2, '0')}'
         ':${secs.toString().padLeft(2, '0')}';
   }
 
-  double get _progress =>
-      _totalSeconds > 0 ? _remainingSeconds / _totalSeconds : 0;
+  int _secondsUntil(DateTime end) {
+    final remainingMs = end.difference(DateTime.now()).inMilliseconds;
+    if (remainingMs <= 0) return 0;
+    return (remainingMs / 1000).ceil();
+  }
+
+  double get _progress => _totalSeconds > 0
+      ? (_remainingSeconds / _totalSeconds).clamp(0.0, 1.0)
+      : 0;
 
   @override
   Widget build(BuildContext context) {
@@ -261,7 +352,6 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen>
       body: SafeArea(
         child: Column(
           children: [
-
             const Spacer(),
 
             // FOCUSING text
@@ -291,15 +381,13 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen>
             // Progress bar
             Padding(
               padding: EdgeInsets.symmetric(
-                horizontal:
-                    MediaQuery.of(context).size.width * 0.15,
+                horizontal: MediaQuery.of(context).size.width * 0.15,
               ),
               child: LinearProgressIndicator(
                 value: _progress,
                 minHeight: 4,
                 backgroundColor: const Color(0xFF444444),
-                valueColor:
-                    const AlwaysStoppedAnimation<Color>(
+                valueColor: const AlwaysStoppedAnimation<Color>(
                   Colors.white,
                 ),
               ),
@@ -320,9 +408,34 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen>
 
             const Spacer(),
 
-            // Give up button
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: OutlinedButton(
+                  onPressed: _isEndingSession ? null : _onFinishNow,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(
+                      color: Color(0xFF555555),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'Finish now',
+                    style: TextStyle(fontSize: 15),
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
             TextButton(
-              onPressed: _onGiveUp,
+              onPressed: _isEndingSession ? null : _onGiveUp,
               child: const Text(
                 'Give up',
                 style: TextStyle(
@@ -333,16 +446,12 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen>
             ),
 
             const SizedBox(height: 32),
-
           ],
         ),
       ),
     );
   }
 }
-
-
-
 
 // import 'package:flutter/material.dart';
 

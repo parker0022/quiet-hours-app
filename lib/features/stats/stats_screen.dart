@@ -4,8 +4,6 @@ import 'package:quiet_hours/core/theme/app_colors.dart';
 import 'package:quiet_hours/core/theme/app_text_styles.dart';
 import 'package:quiet_hours/core/widgets/app_card.dart';
 import 'package:quiet_hours/data/db/app_database.dart';
-
-
 import 'package:quiet_hours/main.dart';
 import 'package:quiet_hours/session/logic/streak_calculator.dart';
 
@@ -22,7 +20,7 @@ class _StatsScreenState extends State<StatsScreen> {
   List<Session> _sessions = [];
   StreakResult _streak = const StreakResult(0, 0);
   int _totalMinutes = 0;
-  bool _isLoading = true;
+  bool _isLoading = false;
 
   @override
   void initState() {
@@ -489,7 +487,6 @@ class _StatsScreenState extends State<StatsScreen> {
             size: 64,
             color: AppColors.textSecondary,
           ),
-          
 
           const SizedBox(height: 16),
           const Text(
@@ -499,18 +496,17 @@ class _StatsScreenState extends State<StatsScreen> {
               color: AppColors.textSecondary,
             ),
           ),
-          
-          
+
           const SizedBox(height: 8),
           const Text(
             'Start one from Home.',
             style: TextStyle(
               fontSize: 15,
-              color: AppColors.textTeritary, 
+              color: AppColors.textTeritary,
             ),
           ),
         ],
       ),
     );
-  } 
+  }
 }

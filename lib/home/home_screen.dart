@@ -30,23 +30,23 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final completedDays =
         sessions
-            .where((s) => s.status == 'complete')
+            .where((s) => s.status == 'complete' && s.endedAt != null)
             .map((s) {
-              final date = DateTime.fromMillisecondsSinceEpoch(
-                s.endedAt,
-              );
+              final date = DateTime.fromMillisecondsSinceEpoch(s.endedAt!);
               return DateTime(date.year, date.month, date.day);
             })
             .toSet()
             .toList()
           ..sort((a, b) => b.compareTo(a));
 
-    var streak = 0;
-    var cursor = DateTime(
+    final today = DateTime(
       DateTime.now().year,
       DateTime.now().month,
       DateTime.now().day,
     );
+
+    var streak = 0;
+    var cursor = today;
 
     if (!completedDays.contains(cursor)) {
       cursor = cursor.subtract(const Duration(days: 1));
@@ -71,7 +71,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return 'Good Evening';
   }
 
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -87,7 +86,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   Row(
                     children: [
-
                       const Icon(
                         Icons.local_fire_department,
                         color: Colors.orange,
@@ -103,7 +101,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
                   ),
-                  
+
                   IconButton(
                     onPressed: () {
                       context.push(Routes.settings);
@@ -116,7 +114,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
-
 
               const SizedBox(height: 32),
 
@@ -146,7 +143,13 @@ class _HomeScreenState extends State<HomeScreen> {
               const Spacer(),
 
               GestureDetector(
-                onTap: () {},
+                onTap: () {
+                  context.push(
+                    Routes.activeSession,
+                    extra: selectedDuration,
+                  );
+                },
+                
                 child: Container(
                   width: 240,
                   height: 240,
@@ -249,13 +252,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: Icons.bar_chart,
                     label: 'Stats',
                     isActive: false,
-                    onTap: () {},
+                    onTap: () {
+                      context.push(Routes.stats);
+                    },
                   ),
                   _BottomNavItem(
                     icon: Icons.settings,
                     label: 'Settings',
                     isActive: false,
-                    onTap: () {},
+                    onTap: () {
+                      context.push(Routes.settings);
+                    },
                   ),
                 ],
               ),
@@ -290,7 +297,7 @@ class _BottomNavItem extends StatelessWidget {
           horizontal: 24,
           vertical: 12,
         ),
-        
+
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
